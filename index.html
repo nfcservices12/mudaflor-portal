@@ -598,5 +598,26 @@ if(CFG.url){
 }else{telas();show(build(demoRows(),"exemplo"))}
 })();
 </script>
+
+<!-- Aviso de cookies (só itens essenciais) + link no rodapé -->
+<footer class="mf-legal"><a href="cookies.html">Política de cookies</a></footer>
+<div class="mf-cookie" id="mf-cookie" role="region" aria-label="Aviso de cookies" hidden>
+  <p>Este portal usa só cookies essenciais para o login e a segurança. Nada de rastreamento ou propaganda. <a href="cookies.html">Saiba mais</a></p>
+  <button type="button" id="mf-cookie-ok">Entendi</button>
+</div>
+<style>
+.mf-legal{text-align:center;padding:18px 16px 28px;font-size:13px}
+.mf-legal a{color:var(--muted)}
+.mf-legal a:hover{color:var(--text)}
+.mf-cookie{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:460px;padding:14px 16px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px -12px rgba(0,0,0,.45);font-size:14px;line-height:1.45}
+.mf-cookie p{margin:0;flex:1 1 220px}
+.mf-cookie a{color:var(--leaf);font-weight:600}
+.mf-cookie button{flex:none;border:0;border-radius:8px;padding:9px 18px;background:var(--leaf);color:var(--bg);font:inherit;font-weight:600;cursor:pointer}
+@media (min-width:640px){.mf-cookie{right:auto;left:20px;bottom:20px}}
+</style>
+<script>
+(function(){var b=document.getElementById("mf-cookie");try{if(localStorage.getItem("mf-aviso-cookies"))return}catch(e){return}
+b.hidden=false;document.getElementById("mf-cookie-ok").addEventListener("click",function(){try{localStorage.setItem("mf-aviso-cookies","1")}catch(e){}b.hidden=true})})();
+</script>
 </body>
 </html>
