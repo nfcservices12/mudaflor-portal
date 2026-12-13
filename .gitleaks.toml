@@ -1,0 +1,13 @@
+# Configuração do gitleaks (procura senhas, chaves e tokens no código e no histórico do Git).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Chaves PÚBLICAS do Supabase, feitas para ficar no site (quem protege os dados são as regras do banco)"
+regexes = [
+  '''sb_publishable_[A-Za-z0-9_-]+''',
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptZ2N6bnZtdmR3dHNscW94Y3JuIiwicm9sZSI6ImFub24i[A-Za-z0-9._-]*''',
+]
+paths = [
+  '''vendor/xlsx\.full\.min\.js''',
+]

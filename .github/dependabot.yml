@@ -1,0 +1,11 @@
+# Atualização automática: o Dependabot abre um pedido de mudança (PR) quando sai versão nova
+# das ações do GitHub usadas aqui. As bibliotecas das funções (npm:) e a SheetJS são vigiadas
+# pelo fluxo "Segurança" (scripts/auditar-dependencias.mjs), toda segunda-feira.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"

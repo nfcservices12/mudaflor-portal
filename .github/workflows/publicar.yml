@@ -1,0 +1,69 @@
+# Publica o portal no GitHub Pages SÓ com os arquivos públicos (páginas, js, css, vendor).
+# VOLTAR ATRÁS (rollback) pelo celular: Actions > "Publicar portal" > Run workflow >
+#   em "versao" digite a versão anterior (ex.: versao/2026-12-05 ou o código de um commit) > Run.
+# Requer: Settings > Pages > Build and deployment > Source = "GitHub Actions".
+# Enquanto estiver em "Deploy from a branch", o GitHub publica o main sozinho e este fluxo só avisa.
+name: Publicar portal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão a publicar (branch, tag ou commit). Vazio = main atual"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Conferir modo do GitHub Pages
+        id: modo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tipo=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type 2>/dev/null || echo "desconhecido")
+          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
+          if [ "$tipo" != "workflow" ]; then
+            echo "::notice::O GitHub Pages ainda publica direto do branch main (modo: $tipo). Para usar este fluxo e voltar versões com um toque, mude Settings > Pages > Source para 'GitHub Actions'."
+          fi
+
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.versao || github.sha }}
+
+      - name: Montar só os arquivos públicos
+        if: steps.modo.outputs.tipo == 'workflow'
+        run: |
+          set -euo pipefail
+          mkdir _site
+          for f in *.html; do cp "$f" _site/; done
+          for d in js css vendor; do [ -d "$d" ] && cp -r "$d" _site/; done
+          rm -f _site/vendor/xlsx.versao _site/vendor/xlsx.sri
+          echo "Publicando: $(git rev-parse --short HEAD)"; ls -R _site | head -40
+
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site/
+      - if: steps.modo.outputs.tipo == 'workflow'
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

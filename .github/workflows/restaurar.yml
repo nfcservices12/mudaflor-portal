@@ -1,0 +1,73 @@
+# RESTAURAR um backup num projeto Supabase NOVO (desastre: banco perdido ou corrompido).
+# Feito para funcionar só pelo celular: Actions > "Restaurar backup" > Run workflow.
+# Antes: crie o projeto novo no Supabase e cadastre o segredo SUPABASE_DB_URL_DESTINO
+#        (Connect > Session pooler do projeto NOVO). Passo a passo: DISASTER_RECOVERY.md.
+# Por segurança, não restaura por cima do banco atual (SUPABASE_DB_URL).
+name: Restaurar backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Digite RESTAURAR para confirmar"
+        required: true
+      run_id:
+        description: "Número da execução do backup (vazio = último que deu certo)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restaurar:
+    if: inputs.confirmar == 'RESTAURAR'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+      DESTINO: ${{ secrets.SUPABASE_DB_URL_DESTINO }}
+      ORIGEM: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Conferir destino
+        run: |
+          [ -n "$DESTINO" ] || { echo "::error::Cadastre o segredo SUPABASE_DB_URL_DESTINO (projeto NOVO)."; exit 1; }
+          [ "$DESTINO" != "$ORIGEM" ] || { echo "::error::O destino é o banco atual. Restaure sempre num projeto novo."; exit 1; }
+
+      - name: Escolher o backup
+        id: achar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          id="${RUN_ID//[^0-9]/}"
+          [ -n "$id" ] || id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow backup.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$id" ] || { echo "::error::Nenhum backup encontrado."; exit 1; }
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ steps.achar.outputs.run }}
+          github-token: ${{ github.token }}
+          path: /tmp/bk
+          merge-multiple: true
+
+      - name: Descriptografar e conferir
+        run: |
+          set -euo pipefail
+          cd /tmp/bk
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 -d "$(ls -1 *.tgz.gpg | head -1)" 3<<<"$BACKUP_SENHA" | tar xzf -
+          sha256sum -c conferencia.sha256
+
+      - name: Restaurar no projeto novo
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "$DESTINO" --single-transaction -v ON_ERROR_STOP=1 -f /tmp/bk/roles.sql -f /tmp/bk/schema.sql \
+               -c 'SET session_replication_role = replica' -f /tmp/bk/data.sql > /tmp/restauracao.log
+          echo "### Backup restaurado no projeto novo. Siga o passo 4 do DISASTER_RECOVERY.md." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apagar arquivos temporários
+        if: always()
+        run: rm -rf /tmp/bk /tmp/restauracao.log

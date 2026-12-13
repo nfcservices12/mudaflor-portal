@@ -1,0 +1,20 @@
+# Segredos: NUNCA versionar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+supabase/.temp/
+supabase/.branches/
+
+# Backups (sempre criptografados e fora do repositório público)
+*.sql.gz
+*.tgz
+*.gpg
+backup*/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+node_modules/
+.vscode/

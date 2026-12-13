@@ -1,0 +1,56 @@
+# Verificação automática de segurança: roda a cada envio de código, em pedidos de mudança (PR)
+# e toda segunda-feira (para pegar falhas novas descobertas em bibliotecas já usadas).
+name: Segurança
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 10 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  segredos:
+    name: Segredos no código e no histórico (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --redact --verbose --config /repo/.gitleaks.toml /repo
+
+  funcoes:
+    name: Funções do servidor (lint, tipos e testes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - working-directory: supabase/functions
+        run: deno lint && deno check */index.ts
+      - working-directory: supabase
+        run: deno test testes/
+
+  dependencias:
+    name: Dependências (versões fixas e falhas conhecidas)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/auditar-dependencias.mjs
+
+  paginas:
+    name: Páginas (CSP e scripts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/conferir-html.mjs && node --check js/*.js

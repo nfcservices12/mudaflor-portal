@@ -1,0 +1,33 @@
+# Monitoramento e alertas: a cada 30 minutos confere se o portal está no ar e se houve
+# picos de senhas erradas, acessos negados, erros 5xx ou uso anormal.
+# Avisa no celular (ntfy) e/ou webhook, e o GitHub manda e-mail quando a execução falha.
+# Configuração: ver SEGURANCA.md, seção "Alertas".
+name: Monitoramento
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - run: node scripts/monitor.mjs
+        env:
+          MONITOR_TOKEN: ${{ secrets.MONITOR_TOKEN }}
+          NTFY_TOPICO: ${{ secrets.NTFY_TOPICO }}
+          ALERTA_WEBHOOK_URL: ${{ secrets.ALERTA_WEBHOOK_URL }}
+          HORAS_SEM_CARGA: ${{ vars.HORAS_SEM_CARGA }}
+          LIMITES_ALERTA: ${{ vars.LIMITES_ALERTA }}

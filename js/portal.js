@@ -4,7 +4,7 @@
 "use strict";
 var MF=window.MF,CFG=MF.CFG;
 /* biblioteca de Excel servida pelo próprio portal, conferida pelo hash (SRI) */
-var XLSX_SRC="vendor/xlsx.full.min.js",XLSX_SRI="__XLSX_SRI__";
+var XLSX_SRC="vendor/xlsx.full.min.js",XLSX_SRI="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT";
 
 /* ===== utilidades ===== */
 function $(id){return document.getElementById(id)}

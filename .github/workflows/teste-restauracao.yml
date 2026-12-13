@@ -1,0 +1,75 @@
+# Teste de restauração: todo dia 1º do mês (ou quando você mandar), pega o último backup,
+# descriptografa e restaura num banco Supabase temporário aqui no GitHub. Se der certo,
+# o backup está bom. Se falhar, você recebe e-mail do GitHub: confira antes de precisar dele.
+name: Teste de restauração do backup
+
+on:
+  schedule:
+    - cron: "17 8 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+      DO_NOT_TRACK: "1"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Achar o último backup bem-sucedido
+        id: achar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow backup.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$id" ] || { echo "::error::Nenhum backup encontrado. Rode o fluxo 'Backup do banco' antes."; exit 1; }
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ steps.achar.outputs.run }}
+          github-token: ${{ github.token }}
+          path: /tmp/bk
+          merge-multiple: true
+
+      - name: Descriptografar e conferir
+        run: |
+          set -euo pipefail
+          cd /tmp/bk
+          arq=$(ls -1 *.tgz.gpg | head -1)
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 -d "$arq" 3<<<"$BACKUP_SENHA" | tar xzf -
+          sha256sum -c conferencia.sha256
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+
+      - name: Subir um Supabase temporário
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sb && cd /tmp/sb && supabase init
+          supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Restaurar e conferir os dados
+        run: |
+          set -euo pipefail
+          cd /tmp/sb
+          DB=$(supabase status -o env --override-name db.url=DB_URL | sed -n 's/^DB_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
+          psql "$DB" --single-transaction -v ON_ERROR_STOP=1 -f /tmp/bk/roles.sql -f /tmp/bk/schema.sql \
+               -c 'SET session_replication_role = replica' -f /tmp/bk/data.sql > /tmp/restauracao.log
+          psql "$DB" -At -c "select 'usuarios=' || (select count(*) from auth.users) || ' acessos=' || (select count(*) from public.membros) || ' programacao=' || (select count(*) from public.programacao) || ' registros=' || (select count(*) from public.seguranca_log)" > /tmp/contagem.txt  # contagens ficam fora do registro público
+          n=$(psql "$DB" -At -c "select count(*) from public.membros")
+          [ "$n" -gt 0 ] || { echo "::error::Backup restaurado sem nenhum acesso cadastrado."; exit 1; }
+          echo "### Restauração testada com sucesso em $(date -u +%Y-%m-%d)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tempo total deste teste: veja a duração do job (serve de referência para o RTO)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apagar os dados restaurados
+        if: always()
+        run: |
+          cd /tmp/sb 2>/dev/null && supabase stop --no-backup || true
+          rm -rf /tmp/bk /tmp/sb
