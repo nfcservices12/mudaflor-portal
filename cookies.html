@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://zmgcznvmvdwtslqoxcrn.supabase.co; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<script src="js/cookies.js"></script>
 <meta name="referrer" content="no-referrer">
 <title>MudaFlor Política de cookies</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +56,7 @@ strong{color:var(--text)}
 <main>
   <div class="eyebrow">Portal · Privacidade</div>
   <h1>Política de cookies</h1>
-  <p class="upd">Atualizada em 05/12/2026</p>
+  <p class="upd">Atualizada em 13/12/2026</p>
 
   <section>
     <h2>O que são cookies</h2>
@@ -67,7 +68,8 @@ strong{color:var(--text)}
     <p>O portal usa <strong>apenas itens essenciais</strong>, necessários para o login e a segurança funcionarem. <strong>Não usamos</strong> cookies de propaganda, de rastreamento, de redes sociais nem ferramentas de estatística (como Google Analytics). Nada é vendido ou compartilhado para anúncios.</p>
     <p>As informações abaixo ficam guardadas <strong>somente no seu navegador</strong>:</p>
     <ul class="items">
-      <li><code>mf-sess</code><span>Mantém você conectado depois de entrar com e-mail e senha, para não precisar digitar a senha a cada página.</span><small>Duração: até você tocar em “Sair”</small></li>
+      <li><code>mf-sess</code><span>Mantém você conectado depois de entrar com e-mail e senha, para não precisar digitar a senha a cada página.</span><small>Duração: até você tocar em “Sair” ou ficar 30 minutos sem usar o portal</small></li>
+      <li><code>mf-ativo</code><span>Guarda a hora do seu último uso, para o portal sair sozinho depois de 30 minutos parado (proteção se você esquecer o portal aberto).</span><small>Duração: apagado quando você sai</small></li>
       <li><code>mf-trava</code><span>Conta as tentativas de login erradas e bloqueia por alguns minutos depois de várias tentativas, para proteger sua conta contra invasores.</span><small>Duração: é zerado quando você entra com a senha certa</small></li>
       <li><code>mf-skin</code><span>Lembra a aparência que você escolheu (Portal ou Relatório).</span><small>Duração: até você limpar os dados do navegador</small></li>
       <li><code>mf-aviso-cookies</code><span>Lembra que você já viu o aviso de cookies, para ele não aparecer de novo.</span><small>Duração: até você limpar os dados do navegador</small></li>
@@ -79,7 +81,7 @@ strong{color:var(--text)}
     <ul>
       <li><strong>Google Fonts</strong>: carrega as letras do portal. O Google recebe o endereço IP do seu aparelho para entregar os arquivos, mas não grava cookies.</li>
       <li><strong>Supabase</strong>: guarda com segurança os logins e a programação de entregas. Não grava cookies no seu navegador.</li>
-      <li><strong>Cloudflare (cdnjs)</strong>: só é usado pela equipe da MudaFlor ao importar uma planilha do Excel. Não grava cookies.</li>
+      <li><strong>Supabase (registro de segurança)</strong>: para proteger as contas, o portal registra entradas, saídas, senhas erradas (com o e-mail digitado) e erros de tela, com data, hora e endereço IP. Esses registros ficam guardados por 6 meses e só a equipe da MudaFlor vê.</li>
     </ul>
   </section>
 
@@ -103,18 +105,5 @@ strong{color:var(--text)}
   <a class="back" href="./">Voltar ao portal</a>
 </main>
 
-<script>
-(function(){
-  try{if(localStorage.getItem("mf-skin")==="papel")document.documentElement.setAttribute("data-skin","papel")}catch(e){}
-  var KEYS=["mf-sess","mf-trava","mf-skin"],b=document.getElementById("apagar"),m=document.getElementById("msg");
-  function tem(){try{return KEYS.some(function(k){return localStorage.getItem(k)!==null})||sessionStorage.getItem("mf-sess")!==null}catch(e){return false}}
-  if(!tem()){b.disabled=true;b.textContent="Nenhum dado do portal guardado neste navegador"}
-  b.addEventListener("click",function(){
-    try{KEYS.forEach(function(k){localStorage.removeItem(k)});sessionStorage.removeItem("mf-sess")}catch(e){}
-    document.documentElement.removeAttribute("data-skin");
-    b.disabled=true;m.textContent="Pronto. Os dados foram apagados e você saiu do portal neste navegador.";
-  });
-})();
-</script>
 </body>
 </html>

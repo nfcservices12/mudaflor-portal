@@ -1,7 +1,7 @@
 -- VOLTA ATRÁS da migração 20261213010000_seguranca_20_requisitos.
 -- Use só se a migração causar problema. Antes, prefira desligar a exigência de MFA:
 --   update public.ajustes set valor = 'false' where chave = 'exigir_mfa_equipe';
--- Depois de rodar este arquivo, publique de novo a versão anterior do portal (tag v2026.12.05).
+-- Depois de rodar este arquivo, publique de novo a versão anterior do portal (branch versao/2026-12-05).
 
 select cron.unschedule('mf-limpar-log') where exists (select 1 from cron.job where jobname = 'mf-limpar-log');
 
