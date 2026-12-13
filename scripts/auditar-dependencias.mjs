@@ -41,9 +41,33 @@ const r = await fetch("https://api.osv.dev/v1/querybatch", {
 });
 if (!r.ok) { console.error("Não consegui consultar osv.dev:", r.status); process.exit(1); }
 const { results } = await r.json();
-results.forEach((res, i) => {
-  for (const v of res.vulns || []) problemas.push(`${lista[i].nome}@${lista[i].versao}: falha conhecida ${v.id} (https://osv.dev/vulnerability/${v.id})`);
-});
+// Algumas falhas aparecem como "todas as versões" porque a versão corrigida não está no npm
+// (caso da SheetJS, distribuída pelo site oficial). Nesses casos vale a faixa informada pelo GitHub.
+const partes = (v) => v.split(".").map((n) => parseInt(n, 10) || 0);
+const compara = (a, b) => { const x = partes(a), y = partes(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+async function afeta(id, nome, versao) {
+  const v = await (await fetch("https://api.osv.dev/v1/vulns/" + id)).json();
+  for (const a of v.affected || []) {
+    if (a.package?.name !== nome) continue;
+    const temFim = (a.ranges || []).some((r) => (r.events || []).some((e) => e.fixed || e.last_affected));
+    const faixa = a.database_specific?.last_known_affected_version_range || "";
+    const m = /^(<=?)\s*([\d.]+)$/.exec(faixa.trim());
+    if (!temFim && m) {
+      const c = compara(versao, m[2]);
+      const dentro = m[1] === "<" ? c < 0 : c <= 0;
+      if (!dentro) { console.log(`${nome}@${versao}: ${id} só afeta ${faixa}; versão usada está fora.`); return false; }
+    }
+    return true;
+  }
+  return true;
+}
+for (let i = 0; i < results.length; i++) {
+  for (const v of results[i].vulns || []) {
+    if (await afeta(v.id, lista[i].nome, lista[i].versao)) {
+      problemas.push(`${lista[i].nome}@${lista[i].versao}: falha conhecida ${v.id} (https://osv.dev/vulnerability/${v.id})`);
+    }
+  }
+}
 
 if (problemas.length) {
   console.error("Problemas encontrados:\n- " + problemas.join("\n- "));
