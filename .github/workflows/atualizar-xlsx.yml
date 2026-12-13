@@ -1,0 +1,41 @@
+# Baixa a biblioteca de Excel (SheetJS) do SITE OFICIAL e grava no repositório.
+# A versão do npm/cdnjs (0.18.5) está parada e tem falhas conhecidas; as versões corrigidas
+# só saem em cdn.sheetjs.com. Para atualizar: troque o número em vendor/xlsx.versao.
+# Depois, atualize o hash (vendor/xlsx.sri) também em js/portal.js (constante XLSX_SRI).
+name: Atualizar biblioteca de Excel
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['vendor/xlsx.versao']
+
+permissions:
+  contents: write
+
+jobs:
+  baixar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Baixar do site oficial
+        run: |
+          set -euo pipefail
+          V=$(tr -dc '0-9.' < vendor/xlsx.versao)
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versão inválida em vendor/xlsx.versao"; exit 1; }
+          curl -fsSL --proto '=https' --tlsv1.2 "https://cdn.sheetjs.com/xlsx-$V/package/dist/xlsx.full.min.js" -o /tmp/xlsx.js
+          grep -q "\"$V\"" /tmp/xlsx.js || { echo "::error::O arquivo baixado não é a versão $V"; exit 1; }
+          cp /tmp/xlsx.js vendor/xlsx.full.min.js
+          echo "sha384-$(openssl dgst -sha384 -binary vendor/xlsx.full.min.js | openssl base64 -A)" > vendor/xlsx.sri
+          echo "Hash para js/portal.js: $(cat vendor/xlsx.sri)"
+
+      - name: Gravar no repositório
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/xlsx.full.min.js vendor/xlsx.sri
+          if git diff --cached --quiet; then echo "Nada mudou."; exit 0; fi
+          git commit -m "SheetJS $(cat vendor/xlsx.versao) baixado do site oficial"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
